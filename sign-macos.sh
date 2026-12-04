@@ -177,7 +177,9 @@ COMPONENT=""
 if [ -f "$EXPANDED/PackageInfo" ] && [ -d "$EXPANDED/Payload" ]; then
   COMPONENT="$EXPANDED"
 else
-  for d in "$EXPANDED"/Packages/*.pkg; do
+  # productbuild puts the component at the top level (e.g. towncompute-component.pkg/);
+  # some product archives use Packages/. Look in both.
+  for d in "$EXPANDED"/*.pkg "$EXPANDED"/Packages/*.pkg; do
     [ -d "$d/Payload" ] || continue
     [ -z "$COMPONENT" ] || fail "more than one component package in $UNSIGNED_PKG"
     COMPONENT="$d"
