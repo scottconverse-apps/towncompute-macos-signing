@@ -1,0 +1,4 @@
+*.p12
+*.p8
+*.pkg
+*.keychain*
