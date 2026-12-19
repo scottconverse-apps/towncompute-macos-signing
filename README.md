@@ -57,3 +57,17 @@ Organization secrets of `scottconverse-apps`, visible to public repos:
 `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`. They are passed only through the
 `env:` of the signing step. Never commit a certificate or key: `.gitignore`
 excludes `*.p12`, `*.p8`, `*.pkg` and `*.keychain*`.
+
+## Linux release signature
+
+`linux-sign.yml` signs a Linux release `SHA256SUMS.txt` with the RSA-4096
+release key, checks the signature against the committed public key
+`release-2026.pem`, and uploads the result as the artifact `SHA256SUMS.txt.sig`
+(kept 14 days). Run it by hand:
+
+```sh
+gh workflow run linux-sign.yml -R scottconverse-apps/towncompute-macos-signing -f sums_base64=<base64 -w0 of SHA256SUMS.txt>
+```
+
+The signing key is the organization secret `LINUX_RELEASE_KEY_PEM_BASE64`,
+limited to this repo. The `.sig` artifact is attached to the release by hand.

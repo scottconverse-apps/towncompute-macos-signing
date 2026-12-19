@@ -1,0 +1,85 @@
+name: TownCompute Linux release signature
+
+# Signs a SHA256SUMS.txt for a TownCompute Linux release with the RSA-4096
+# release key (organization secret LINUX_RELEASE_KEY_PEM_BASE64), checks the
+# signature with the committed public key release-2026.pem, and uploads
+# SHA256SUMS.txt.sig as an artifact.
+#
+# Run by hand:
+#   gh workflow run linux-sign.yml -R scottconverse-apps/towncompute-macos-signing -f sums_base64=<base64 -w0 of SHA256SUMS.txt>
+#
+# The signing secret is an organization secret of scottconverse-apps limited
+# to this repo. It is passed only through the env of the signing step.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sums_base64:
+        description: 'Base64 (single line, no wraps) of the exact bytes of SHA256SUMS.txt'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Fail early if the signing secret is empty
+        env:
+          LINUX_RELEASE_KEY_PEM_BASE64: ${{ secrets.LINUX_RELEASE_KEY_PEM_BASE64 }}
+        run: |
+          if [ -z "${LINUX_RELEASE_KEY_PEM_BASE64:-}" ]; then
+            echo "::error::secret LINUX_RELEASE_KEY_PEM_BASE64 is empty: it must be a scottconverse-apps organization secret limited to this repo"
+            exit 1
+          fi
+
+      - name: Checkout signing repo
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Decode SHA256SUMS.txt from the input
+        env:
+          SUMS_BASE64: ${{ inputs.sums_base64 }}
+        run: |
+          set -eu
+          printf '%s' "$SUMS_BASE64" | base64 -d > SHA256SUMS.txt
+          size=$(wc -c < SHA256SUMS.txt)
+          if [ "$size" -eq 0 ]; then
+            echo "::error::SHA256SUMS.txt is empty"
+            exit 1
+          fi
+          if [ "$size" -gt 65536 ]; then
+            echo "::error::SHA256SUMS.txt is larger than 65536 bytes ($size)"
+            exit 1
+          fi
+          sha256sum SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Sign and verify SHA256SUMS.txt
+        env:
+          LINUX_RELEASE_KEY_PEM_BASE64: ${{ secrets.LINUX_RELEASE_KEY_PEM_BASE64 }}
+        run: |
+          set -eu
+          umask 077
+          key="$RUNNER_TEMP/release-key.pem"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$LINUX_RELEASE_KEY_PEM_BASE64" | base64 -d > "$key"
+          openssl dgst -sha256 -sign "$key" -out SHA256SUMS.txt.sig SHA256SUMS.txt
+          openssl dgst -sha256 -verify release-2026.pem -signature SHA256SUMS.txt.sig SHA256SUMS.txt
+
+      - name: Show signature checksum
+        run: |
+          set -eu
+          sha256sum SHA256SUMS.txt.sig
+
+      - name: Upload signature
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: SHA256SUMS.txt.sig
+          path: SHA256SUMS.txt.sig
+          if-no-files-found: error
+          retention-days: 14
