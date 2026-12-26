@@ -17,13 +17,18 @@ on:
         description: 'Tag in forkcommons/towncompute to build and sign (e.g. v0.1.0)'
         required: true
         type: string
+      runner:
+        description: 'Runner label. Use tc-own-mac for a one-job runner on our own Mac when GitHub has no free Mac'
+        required: false
+        default: macos-15
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   package:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 160
     env:
       TAG: ${{ inputs.tag }}
